@@ -10,8 +10,9 @@ const state = ref('loading')
 const pages = ref([])
 const layout = ref(null)
 const menu = computed(() => pages.value.filter(({ id }) => layout.value?.menu_pages?.includes(id)))
-const header = computed(() => (layout.value?.blocks ?? []).filter((block) => block.component_type !== 'Footer'))
-const footer = computed(() => (layout.value?.blocks ?? []).filter((block) => block.component_type === 'Footer'))
+const placement = (block) => block.placement ?? (block.component_type === 'Footer' ? 'footer' : 'header')
+const header = computed(() => (layout.value?.blocks ?? []).filter((block) => placement(block) === 'header'))
+const footer = computed(() => (layout.value?.blocks ?? []).filter((block) => placement(block) === 'footer'))
 
 watch(() => route.params.parts, async (parts, _, onCleanup) => {
   let current = true
@@ -55,7 +56,7 @@ watch(() => route.params.parts, async (parts, _, onCleanup) => {
 </template>
 
 <style scoped>
-.cms-public { min-height: 100vh; color: #152438; background: #f4f7fa; }
+.cms-public { display: flex; flex-direction: column; min-height: 100vh; color: #152438; background: #f4f7fa; }
 .cms-public-message { max-width: 900px; margin: auto; padding: 60px 22px; }
-.cms-public-article { max-width: 1160px; min-height: 58vh; margin: auto; padding: clamp(26px, 5vw, 78px) clamp(18px, 5vw, 64px); }
+.cms-public-article { flex: 1; width: 100%; max-width: 1160px; margin: 0 auto; padding: clamp(26px, 5vw, 78px) clamp(18px, 5vw, 64px); }
 </style>

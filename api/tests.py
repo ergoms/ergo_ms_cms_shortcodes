@@ -5,7 +5,7 @@ from django.test import TransactionTestCase
 from django.urls import reverse
 from rest_framework.test import APITestCase
 
-from src.core.cms.adp.models import ModulePermission, Role, RoleGroup, UserRole
+from src.core.cms.adp.models import ModulePermission, Policy, Role, RoleGroup, UserRole
 
 from .models import CmsPage, CmsShortcodeCategory, CmsShortcodeInstance, CmsShortcodeTemplate
 
@@ -63,13 +63,18 @@ class PublicationTests(APITestCase):
         self.client.force_authenticate(self.viewer)
         self.assertEqual(self.client.get(url).status_code, 403)
         self.assertEqual(self.publish(page).status_code, 403)
-        role = Role.objects.get(name='user')
+        role = Role.objects.create(name='Контент')
         group = RoleGroup.objects.create(name='Редакторы страниц', parent_role=role)
+        UserRole.objects.filter(user=self.editor).update(is_active=False)
         assignment, _ = UserRole.objects.get_or_create(user=self.editor, role=role)
         assignment.role_groups.add(group)
         ModulePermission.objects.create(
             module_name='cms_shortcodes', permission_key='manage', permission_name='Редактор',
             role_group=group, is_granted=True,
+        )
+        Policy.objects.create(
+            name='API конструктора', resource_path='/api/cms_shortcodes/**',
+            policy_type='api', action='allow', is_pattern=True, role_group=group,
         )
         self.client.force_authenticate(self.editor)
         self.assertEqual(self.client.get(url).status_code, 200)
@@ -120,6 +125,19 @@ class PublicationTests(APITestCase):
         self.assertEqual(self.publish(second).status_code, 200)
         self.assertEqual(self.by_path('home').data['id'], second.pk)
         self.assertEqual(self.by_path('first').data['id'], first.pk)
+
+    def test_public_catalog_summary_contains_published_metadata_only(self):
+        page = self.create_page()
+        self.create_page('draft')
+        self.client.force_authenticate(self.admin)
+        self.assertEqual(self.publish(page).status_code, 200)
+        page.name = 'Частное название'
+        page.save()
+        self.client.force_authenticate(None)
+        result = self.client.get(reverse('shortcode-page-list'), {'summary': '1'})
+        self.assertEqual(result.data, [
+            {'id': page.pk, 'name': 'example', 'full_url': '/shortcodes/example'},
+        ])
 
 
 class ExistingContentMigrationTests(TransactionTestCase):

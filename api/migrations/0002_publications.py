@@ -59,8 +59,10 @@ def preserve_publications(apps, schema_editor):
 
     for layout in layouts.select_related('header_template__component_type', 'footer_template__component_type'):
         blocks = [
-            template_block(template)
-            for template in (layout.header_template, layout.footer_template)
+            {**template_block(template), 'placement': placement}
+            for placement, template in (
+                ('header', layout.header_template), ('footer', layout.footer_template),
+            )
             if template is not None
         ]
         layouts.filter(pk=layout.pk).update(applied_blocks=blocks)

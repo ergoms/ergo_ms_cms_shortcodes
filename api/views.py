@@ -118,8 +118,14 @@ class PageViewSet(PublicReadMixin, viewsets.ModelViewSet):
         sort = sort_keys.get(ordering.lstrip('-'), 'date_of_creation')
         if ordering.startswith('-'):
             sort = '-' + sort
+        pages = pages.order_by(sort, 'pk')
+        if request.query_params.get('summary') == '1':
+            return Response([
+                {'id': pk, 'name': name, 'full_url': f'/shortcodes/{slug or "home"}'}
+                for pk, name, slug in pages.values_list('pk', 'published_data__name', 'slug')
+            ])
         limit = limit_from(request.query_params, 100, 100)
-        return Response([page_data(page) for page in pages.order_by(sort, 'pk')[:limit]])
+        return Response([page_data(page) for page in pages[:limit]])
 
     def retrieve(self, request, *args, **kwargs):
         return Response(page_data(self.get_object()))
@@ -143,7 +149,7 @@ class PageByFullPathView(APIView):
         path = (request.query_params.get('full_path') or '').strip('/')
         slug = path.rsplit('/', 1)[-1]
         pages = published_pages()
-        lookup = {'published_homepage': True} if slug in ('', 'home') else {'slug': slug}
+        lookup = {'published_homepage': True} if path in ('', 'home') else {'slug': slug}
         page = get_object_or_404(pages, **lookup)
         return Response(page_data(page))
 

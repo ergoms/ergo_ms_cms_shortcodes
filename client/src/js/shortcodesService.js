@@ -30,7 +30,7 @@ export const shortcodesService = {
   applyLayout: (data) => apiClient.patch(ep.layoutEditor, data),
   publicLayout: async () => (await publicGet(ep.layout)).data,
   publicPage: (path) => publicGet(ep.pageByPath, { full_path: path }),
-  publicPages: async () => list((await publicGet(ep.pages)).data),
+  publicPages: async () => list((await publicGet(ep.pages, { summary: 1 })).data),
   latestPages: async (limit) => list((await publicGet(ep.latest, { limit })).data),
   async uploadImage(file) {
     const upload = await mediaApiClient.upload(file, buildMediaUploadOptions({

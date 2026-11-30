@@ -1,4 +1,5 @@
 from rest_framework import serializers
+from rest_framework.validators import UniqueValidator
 
 from .blocks import page_blocks
 from .models import CmsPage, CmsShortcodeCategory, CmsShortcodeInstance, CmsShortcodeTemplate, SiteLayout
@@ -7,13 +8,25 @@ RESERVED_SLUGS = {'home', 'editor', 'pages', 'templates', 'site-layouts', 'creat
 
 
 class CmsCategorySerializer(serializers.ModelSerializer):
+    name = serializers.CharField(max_length=100, validators=[
+        UniqueValidator(queryset=CmsShortcodeCategory.objects.all()),
+    ])
+
     class Meta:
         model = CmsShortcodeCategory
         fields = ['id', 'name']
 
 
+class ComponentTypeField(serializers.SlugRelatedField):
+    def to_internal_value(self, value):
+        category = self.get_queryset().filter(name=value).order_by('pk').first()
+        if category is None:
+            self.fail('does_not_exist', slug_name='name', value=value)
+        return category
+
+
 class TemplateSerializer(serializers.ModelSerializer):
-    component_type = serializers.SlugRelatedField(
+    component_type = ComponentTypeField(
         queryset=CmsShortcodeCategory.objects.all(), slug_field='name', allow_null=True,
     )
     class_list = serializers.ListField(child=serializers.CharField(), required=False)
@@ -91,6 +104,7 @@ class PageSerializer(serializers.ModelSerializer):
             'id', 'name', 'slug', 'is_homepage', 'full_url', 'creator', 'instances',
             'published', 'published_at', 'has_unpublished_changes',
         ]
+        read_only_fields = ['published_at']
 
     def get_published(self, page):
         return page.published_data is not None
@@ -112,7 +126,9 @@ class PageSerializer(serializers.ModelSerializer):
             elif slug in RESERVED_SLUGS:
                 raise serializers.ValidationError({'slug': 'Этот адрес зарезервирован.'})
             attrs['slug'] = slug or None
-        if not slug and not (page and page.published_at and not page.slug):
+        homepage = attrs.get('is_homepage', page.is_homepage if page else False)
+        existing_public_home = page and page.published_at and not page.slug
+        if not slug and not (homepage or existing_public_home):
             raise serializers.ValidationError({'slug': 'Укажите адрес страницы.'})
         if slug and CmsPage.objects.filter(slug__iexact=slug).exclude(pk=page.pk if page else None).exists():
             raise serializers.ValidationError({'slug': 'Этот адрес уже используется.'})

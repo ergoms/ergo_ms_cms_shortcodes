@@ -51,7 +51,9 @@ def publish_page(page_id):
 
 def layout_blocks(layout):
     return [
-        template_block(template)
-        for template in (layout.header_template, layout.footer_template)
+        {**template_block(template), 'placement': placement}
+        for placement, template in (
+            ('header', layout.header_template), ('footer', layout.footer_template),
+        )
         if template is not None
     ]

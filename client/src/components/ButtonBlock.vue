@@ -11,8 +11,13 @@ const classes = computed(() => ['btn', 'btn-' + variant.value, ...props.componen
 </script>
 
 <template>
-  <a v-if="href" :class="classes" :href="href" :target="data.target === '_self' ? '_self' : '_blank'" rel="noopener noreferrer">
+  <a v-if="href" class="cms-button-block" :class="classes" :href="href"
+    :target="data.target === '_self' ? '_self' : '_blank'" rel="noopener noreferrer">
     {{ data.text || component.template_name || 'Кнопка' }}
   </a>
-  <button v-else :class="classes" type="button">{{ data.text || component.template_name || 'Кнопка' }}</button>
+  <button v-else class="cms-button-block" :class="classes" type="button">{{ data.text || component.template_name || 'Кнопка' }}</button>
 </template>
+
+<style scoped>
+.cms-button-block { justify-self: start; }
+</style>

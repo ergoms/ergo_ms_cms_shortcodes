@@ -42,7 +42,7 @@ async function create() {
       <label class="cms-field">Название<input v-model.trim="name" class="form-control" placeholder="Например, О проекте" maxlength="100" required /></label>
       <label class="cms-field">Адрес
         <span class="input-group"><span class="input-group-text">/shortcodes/</span>
-          <input v-model.trim="slug" class="form-control" placeholder="o-proekte" maxlength="100" pattern="[a-zA-Z0-9_-]+" required @input="slugEdited = true" />
+          <input v-model.trim="slug" class="form-control" placeholder="o-proekte" maxlength="100" pattern="[a-zA-Z0-9_\-]+" required @input="slugEdited = true" />
         </span>
         <small>После первой публикации адрес закрепляется.</small>
       </label>
