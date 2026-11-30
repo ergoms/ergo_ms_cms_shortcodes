@@ -1,22 +1,18 @@
 <script setup>
-const props = defineProps({
-  component: { type: Object, required: true },
-})
+import { computed } from 'vue'
+import { safeUrl } from '../js/content.js'
 
-function handleClick() {
-  const data = props.component.extra_data || {}
-  if (data.action === 'goToUrl' && data.href) {
-    window.open(data.href, data.target || '_blank')
-  }
-}
+const props = defineProps({ component: { type: Object, required: true } })
+const data = computed(() => props.component.extra_data)
+const href = computed(() => data.value.action === 'goToUrl' ? safeUrl(data.value.href) : '')
+const variant = computed(() => ['primary', 'secondary', 'success', 'danger', 'warning', 'info', 'light', 'dark', 'outline-primary']
+  .includes(data.value.variant) ? data.value.variant : 'primary')
+const classes = computed(() => ['btn', 'btn-' + variant.value, ...props.component.class_list])
 </script>
 
 <template>
-  <button
-    :class="['btn', 'btn-' + (component.extra_data.variant || 'primary'), ...component.class_list]"
-    @click="handleClick"
-    :type="component.extra_data.button_type || 'button'"
-  >
-    {{ component.extra_data.text || component.template_name || 'Кнопка' }}
-  </button>
+  <a v-if="href" :class="classes" :href="href" :target="data.target === '_self' ? '_self' : '_blank'" rel="noopener noreferrer">
+    {{ data.text || component.template_name || 'Кнопка' }}
+  </a>
+  <button v-else :class="classes" type="button">{{ data.text || component.template_name || 'Кнопка' }}</button>
 </template>

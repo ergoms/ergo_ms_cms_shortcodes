@@ -1,25 +1,24 @@
-from django.urls import path, include
+from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
 from .views import (
-    SiteLayoutView,
-    SiteLayoutViewSet,
-    TemplateViewSet,
-    PageViewSet,
-    InstanceViewSet,
-    ShortcodeCategoryViewSet,
-    PageByFullPathView,
+    DraftDetailView, DraftListView, InstanceViewSet, LayoutEditorView, PageByFullPathView,
+    PageViewSet, PublicationView, ShortcodeCategoryViewSet, SiteLayoutView, TemplateViewSet,
 )
 
 router = DefaultRouter()
-router.register(r'templates', TemplateViewSet, basename='template')
-router.register(r'pages', PageViewSet, basename='page')
-router.register(r'instances', InstanceViewSet, basename='shortcode-instance')
-router.register(r'categories', ShortcodeCategoryViewSet, basename='shortcode-category')
-router.register(r'layout', SiteLayoutViewSet, basename='layout')
+router.register('templates', TemplateViewSet, basename='shortcode-template')
+router.register('pages', PageViewSet, basename='shortcode-page')
+router.register('instances', InstanceViewSet, basename='shortcode-instance')
+router.register('categories', ShortcodeCategoryViewSet, basename='shortcode-category')
 
 urlpatterns = [
-    path('pages/by_path/', PageByFullPathView.as_view(), name='page-by-full-path'),
-    path('layout/', SiteLayoutView.as_view(), name='site-layout'),
+    path('pages/by_path/', PageByFullPathView.as_view(), name='shortcode-page-by-full-path'),
+    path('layout/', SiteLayoutView.as_view(), name='shortcode-site-layout'),
+    path('layout/<int:pk>/', SiteLayoutView.as_view(), name='shortcode-site-layout-detail'),
+    path('editor/layout/', LayoutEditorView.as_view(), name='shortcode-editor-layout'),
+    path('editor/pages/', DraftListView.as_view(), name='shortcode-draft-list'),
+    path('editor/pages/<int:pk>/', DraftDetailView.as_view(), name='shortcode-draft-detail'),
+    path('editor/pages/<int:pk>/publication/', PublicationView.as_view(), name='shortcode-publication'),
     path('', include(router.urls)),
 ]

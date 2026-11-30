@@ -1,21 +1,23 @@
 <script setup>
-const { component } = defineProps({ component: Object })
+import { computed } from 'vue'
+import { safeUrl } from '../js/content.js'
 
-const data = component.extra_data || {}
-const src = data.src || 'https://image-placeholder.com/images/actual-size/600x400.png'
-const alt = data.alt || ''
-const cls = [
-  ...(component.class_list || []),
-  data.fluid ? 'img-fluid' : '',
-  data.rounded ? 'rounded' : '',
-]
-const style = {
-  width: data.width ? (typeof data.width === 'string' && data.width.endsWith('%') ? data.width : data.width + 'px') : '',
-  height: data.height ? (typeof data.height === 'string' && data.height.endsWith('%') ? data.height : data.height + 'px') : '',
-  objectFit: 'contain'
+const props = defineProps({ component: { type: Object, required: true } })
+const data = computed(() => props.component.extra_data)
+const src = computed(() => safeUrl(data.value.src, { image: true }))
+
+function size(value) {
+  const text = String(value ?? '')
+  if (/^\d+(px|%|rem|vw)$/.test(text)) return text
+  return /^\d+$/.test(text) ? text + 'px' : undefined
 }
 </script>
 
 <template>
-  <img :src="src" :alt="alt" :class="cls" :style="style" />
+  <img v-if="src" :src="src" :alt="data.alt || ''" :class="[component.class_list, { 'img-fluid': data.fluid, rounded: data.rounded }]"
+    :style="{ width: size(data.width), height: size(data.height) }" class="cms-image-block" loading="lazy" />
 </template>
+
+<style scoped>
+.cms-image-block { display: block; max-width: 100%; object-fit: contain; }
+</style>

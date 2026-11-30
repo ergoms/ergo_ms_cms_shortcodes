@@ -1,28 +1,25 @@
+<script setup>
+import { computed, provide } from 'vue'
+import RecursiveRenderer from './editor/RecursiveRenderer.vue'
+
+const props = defineProps({
+  components: { type: Array, required: true },
+  pages: { type: Array, default: () => [] },
+  menu: { type: Array, default: () => [] },
+  preview: Boolean,
+})
+provide('cms-navigation-pages', computed(() => props.pages))
+provide('cms-navigation-menu', computed(() => props.menu))
+provide('cms-preview', computed(() => props.preview))
+</script>
+
 <template>
-  <div>
-    <div class="card-body p-0 position-relative">
-      <div v-if="!components.length" class="text-muted text-center alert alert-danger" role="alert">
-        Пустая страница!
-      </div>
-      <div v-else>
-        <RecursiveRenderer v-for="comp in components" :key="comp.uid" :component="comp" />
-      </div>
-    </div>
+  <div class="cms-rendered-content">
+    <RecursiveRenderer v-for="block in components" :key="block.uid" :component="block" />
+    <p v-if="preview && !components.length" class="cms-muted small p-2">Здесь появится содержимое страницы.</p>
   </div>
 </template>
 
-<script setup>
-import RecursiveRenderer from './editor/RecursiveRenderer.vue'
-
-defineProps({
-  components: {
-    type: Array,
-    required: true,
-  },
-})
-</script>
 <style scoped>
-.card-body {
-  min-height: 100vh;
-}
+.cms-rendered-content { min-width: 0; overflow-wrap: anywhere; }
 </style>

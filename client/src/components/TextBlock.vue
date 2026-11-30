@@ -1,39 +1,18 @@
 <script setup>
 import { computed } from 'vue'
+import { safeHtml } from '../js/content.js'
 
-const { component } = defineProps({
-    component: { type: Object, required: true }
-})
-
-const extra = computed(() => component.extra_data ?? {})
-const classes = computed(() =>
-    Array.isArray(component.class_list) ? component.class_list : []
-)
-
-const textContent = computed(() => extra.value.text || 'Текстовый блок')
-
-/*Нужно ли рендерить как raw-HTML?
-– если поставили extra_data.html = true
-– или в строке явно есть HTML-теги  */
-const isHtml = computed(() =>
-    extra.value.html === true ||
-    /<\/?[a-z][\s\S]*>/i.test(textContent.value)
-)
+const props = defineProps({ component: { type: Object, required: true } })
+const text = computed(() => String(props.component.extra_data.text ?? 'Текстовый блок'))
+const html = computed(() => props.component.extra_data.html === true || /<\/?[a-z][\s\S]*>/i.test(text.value))
+const clean = computed(() => html.value ? safeHtml(text.value) : '')
 </script>
 
 <template>
-    <!-- plain-text вариант -->
-    <p v-if="!isHtml" :class="classes" class="text-block">
-        {{ textContent }}
-    </p>
-
-    <!-- html-вариант  -->
-    <p v-else :class="classes" class="text-block" v-html="textContent" />
+  <div v-if="html" class="cms-text-block" :class="component.class_list" v-html="clean" />
+  <p v-else class="cms-text-block" :class="component.class_list">{{ text }}</p>
 </template>
 
 <style scoped>
-.text-block {
-    margin: 0;
-    white-space: pre-line;
-}
+.cms-text-block { line-height: 1.6; white-space: pre-line; margin-bottom: 0; }
 </style>

@@ -1,138 +1,61 @@
 <script setup>
-import { useRoute, useRouter } from 'vue-router'
-import { ref, watch, computed } from 'vue'
-import { shortcodesService } from './js/shortcodesService.js'
+import { computed, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import PublicCanvas from './PublicCanvas.vue'
+import { shortcodesService } from './js/shortcodesService.js'
 
 const route = useRoute()
-const router = useRouter()
-const loading = ref(true)
-const error = ref(null)
-const details = ref(null)
-const notFound = ref(false)
 const page = ref(null)
-const components = ref([])
+const state = ref('loading')
+const pages = ref([])
+const layout = ref(null)
+const menu = computed(() => pages.value.filter(({ id }) => layout.value?.menu_pages?.includes(id)))
+const header = computed(() => (layout.value?.blocks ?? []).filter((block) => block.component_type !== 'Footer'))
+const footer = computed(() => (layout.value?.blocks ?? []).filter((block) => block.component_type === 'Footer'))
 
-const editLink = computed(() =>
-  page.value ? `/shortcodes/shortcode-editor?page=${page.value.id}` : null
-)
-
-function pathFromRoute(r) {
-  const parts = Array.isArray(r.params.parts) ? r.params.parts : [r.params.parts]
-  return parts.filter(Boolean).join('/')
-}
-const fullPath = ref(pathFromRoute(route))
-
-const goHome = () => router.push('/')
-const goShortcodes = () => router.push('/shortcodes')
-
-async function loadPage() {
-  loading.value = true
-  error.value = null
-  notFound.value = false
-  components.value = []
-
-  const queryPath = fullPath.value || 'home'
-
+watch(() => route.params.parts, async (parts, _, onCleanup) => {
+  let current = true
+  onCleanup(() => { current = false })
+  state.value = 'loading'
   try {
-    const lResp = await shortcodesService.getSiteLayout()
-    const layout = Array.isArray(lResp.data) ? lResp.data[0] : lResp.data
-
-    const pResp = await shortcodesService.getPageByFullPath(queryPath)
-    if (!pResp.data?.id) throw new Error('Page not found')
-    page.value = pResp.data
-
-    const wrapTpl = async (tplId, inject = false) => {
-      if (!tplId) return []
-      const { data: tpl } = await shortcodesService.getTemplate(tplId)
-      return [
-        {
-          uid: 'tpl-' + tpl.id,
-          template: tpl.id,
-          template_name: tpl.name,
-          component_type: tpl.component_type,
-          class_list: tpl.class_list,
-          extra_data: inject
-            ? { ...tpl.extra_data, menu_pages: layout?.menu_pages || [] }
-            : tpl.extra_data,
-          allow_children: tpl.allow_children,
-          icon_name: tpl.icon_name,
-          children: [],
-        },
-      ]
+    const path = Array.isArray(parts) ? parts.join('/') : String(parts ?? 'home')
+    const result = await shortcodesService.publicPage(path)
+    if (!current) return
+    if (result.status === 404) {
+      state.value = 'missing'
+      return
     }
-
-    const [header, body, footer] = await Promise.all([
-      wrapTpl(layout?.header_template, true),
-      shortcodesService
-        .getInstancesTree({ page: page.value.id })
-        .then((r) => (Array.isArray(r.data) ? r.data : [])),
-      wrapTpl(layout?.footer_template),
+    const [siteLayout, publicPages] = await Promise.all([
+      shortcodesService.publicLayout(), shortcodesService.publicPages(),
     ])
-
-    components.value = [...header, ...body, ...footer]
-    loading.value = false
-  } catch (e) {
-    logError(e)
-    loading.value = false
-    error.value = e.message || 'Ошибка загрузки страницы'
-    details.value = e
-    notFound.value = /not found/i.test(e.message) || e.response?.status === 404
+    if (!current) return
+    page.value = result.data
+    layout.value = siteLayout
+    pages.value = publicPages
+    state.value = 'ready'
+  } catch {
+    if (current) state.value = 'error'
   }
-}
-
-watch(
-  () => route.params.parts,
-  () => {
-    fullPath.value = pathFromRoute(route)
-    loadPage()
-  },
-  { immediate: true }
-)
+}, { immediate: true })
 </script>
 
 <template>
-  <div class="my-2">
-    <div class="d-flex align-items-center mb-4">
-      <h2 class="mb-0 me-3">
-        CMS-страница: {{ page?.name || fullPath || 'home' }}
-      </h2>
-
-      <!-- показываем кнопку, только когда страница существует -->
-      <router-link v-if="editLink" :to="editLink" class="btn btn-outline-primary btn-sm">
-        ✏️ Редактировать
-      </router-link>
-    </div>
-
-
-    <div v-if="loading">Загрузка…</div>
-
-    <template v-else-if="notFound">
-      <div class="d-flex flex-column align-items-center text-center my-5">
-        <img src="./assets/NotFound.svg" alt="404" class="img-fluid mb-4" style="max-width: 500px" />
-
-        <h2 class="mb-2">Страница не найдена</h2>
-        <p class="text-muted mb-4">
-          К сожалению, запрошенная страница отсутствует или была удалена.
-        </p>
-
-        <div class="d-flex gap-2">
-          <button class="btn btn-primary" @click="goHome">На главную</button>
-          <button class="btn btn-outline-secondary" @click="goShortcodes">
-            Управление страницами
-          </button>
-        </div>
-      </div>
+  <main class="cms-public">
+    <div v-if="state === 'loading'" class="cms-public-message" role="status">Загрузка страницы…</div>
+    <div v-else-if="state === 'missing'" class="cms-public-message"><h1>Страница не найдена</h1><RouterLink to="/shortcodes/home">На главную</RouterLink></div>
+    <div v-else-if="state === 'error'" class="cms-public-message" role="alert"><h1>Страница временно недоступна</h1></div>
+    <template v-else>
+      <PublicCanvas :components="header" :pages="pages" :menu="menu" />
+      <article :aria-label="page.name" class="cms-public-article">
+        <PublicCanvas :components="page.instances" :pages="pages" :menu="menu" />
+      </article>
+      <PublicCanvas :components="footer" :pages="pages" :menu="menu" />
     </template>
-
-
-    <template v-else-if="error">
-      <div class="alert alert-danger">
-        {{ error }}
-        <pre class="bg-light p-2 mt-3 rounded">{{ JSON.stringify(details, null, 2) }}</pre>
-      </div>
-    </template>
-
-    <PublicCanvas v-else :components="components" />
-  </div>
+  </main>
 </template>
+
+<style scoped>
+.cms-public { min-height: 100vh; color: #152438; background: #f4f7fa; }
+.cms-public-message { max-width: 900px; margin: auto; padding: 60px 22px; }
+.cms-public-article { max-width: 1160px; min-height: 58vh; margin: auto; padding: clamp(26px, 5vw, 78px) clamp(18px, 5vw, 64px); }
+</style>

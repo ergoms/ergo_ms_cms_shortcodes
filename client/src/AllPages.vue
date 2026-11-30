@@ -1,231 +1,114 @@
-<template>
-  <div class="container py-4">
-    <div class="d-flex align-items-center mb-4">
-      <h2 class="mb-4 fw-semibold">Список страниц</h2>
-      <button class="btn btn-success text-white mb-3 ms-3" @click="goCreatePage"
-        style="font-size: 1.3rem; font-weight: 500">
-        + Создать страницу
-      </button>
-    </div>
-
-    <div class="row mb-4 align-items-start">
-      <div class="col-md-4 mb-3 mb-md-0">
-        <label class="form-label">Категория</label>
-        <input v-model="categorySearch" class="form-control form-control-lg mb-2" type="text"
-          placeholder="Поиск категории…" />
-        <div class="category-tree border rounded bg-light py-2 px-2">
-          <CategoryTree :categories="filteredCategories" :selectedPath="selectedPath" @select="handleSelect" />
-        </div>
-        <div v-if="selectedCategory" class="form-text text-muted mt-2">
-          Выбрано: <b>{{ categoryPathString }}</b>
-          <button class="btn btn-link btn-sm text-danger p-0 ms-2" @click="resetCategory">
-            ×
-          </button>
-        </div>
-      </div>
-
-      <div class="col-md-8">
-        <label class="form-label">Теги (в категории)</label>
-        <div>
-          <button v-for="tag in tagsOfCurrentCategory" :key="tag.id" @click="toggleTag(tag.id)"
-            class="badge tag-badge rounded-pill me-2 mb-2" :class="selectedTagIds.includes(tag.id)
-              ? 'bg-primary text-white'
-              : 'bg-light text-dark border border-primary'">
-            {{ tag.name }}
-          </button>
-          <span v-if="selectedCategory && !tagsOfCurrentCategory.length" class="text-muted">
-            Нет тегов для этой категории
-          </span>
-        </div>
-      </div>
-    </div>
-
-    <div class="row g-4">
-      <div v-for="page in filteredPages" :key="page.id" class="col-12 col-md-6 col-lg-4">
-        <div class="card h-100 shadow-sm">
-          <div class="card-body">
-            <h5 class="card-title mb-1">
-              <a :href="pageUrl(page)" class="text-decoration-none" target="_blank" style="color: inherit">
-                {{ page.name }}
-              </a>
-            </h5>
-
-            <p class="card-subtitle mb-2 text-muted">{{ page.full_url }}</p>
-
-            <div class="mb-2">
-              <span class="badge bg-secondary me-1">
-                {{ page.category?.name || 'Без категории' }}
-              </span>
-              <span v-for="tag in page.tags" :key="tag.id" class="badge bg-primary me-1">
-                {{ tag.name }}
-              </span>
-            </div>
-
-            <a :href="`/shortcodes/shortcode-editor?page=${page.id}`" class="btn btn-secondary btn-sm mt-2">
-              Редактировать
-            </a>
-
-            <button class="btn btn-danger btn-sm mt-2 ms-2" :disabled="deletingId === page.id"
-              @click="removePage(page)">
-              <span v-if="deletingId === page.id" class="spinner-border spinner-border-sm me-1" />
-              Удалить
-            </button>
-
-            <a :href="pageUrl(page)" class="btn btn-success text-white btn-sm mt-2 ms-2" target="_blank">
-              Открыть
-            </a>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <div v-if="!filteredPages.length" class="alert alert-info mt-4">
-      Нет страниц по выбранным фильтрам.
-    </div>
-  </div>
-</template>
-
 <script setup>
-import { useRouter } from 'vue-router'
-import { ref, computed, onMounted, watch } from 'vue'
-import CategoryTree from './editor/CategoryTree.vue'
-import { shortcodesService } from './js/shortcodesService.js'
+import { computed, onMounted, ref } from 'vue'
+import { ArrowUpRight, FileText, Pencil, Plus, Search } from 'lucide-vue-next'
+import WorkspaceFrame from './WorkspaceFrame.vue'
+import { errorMessage, shortcodesService } from './js/shortcodesService.js'
+import { pageStatus } from './js/tree.js'
 
 const pages = ref([])
-const categories = ref([])
-const allTags = ref([])
-const deletingId = ref(null)
-
-const router = useRouter()
-const goCreatePage = () => router.push('/shortcodes/create-page')
-
-const categorySearch = ref('')
-const selectedCategory = ref(null)
-const selectedCatIds = ref([])
-const selectedPath = ref([])
-const selectedTagIds = ref([])
-
-const pageUrl = (p) => (p.full_url.startsWith('/') ? p.full_url : `/${p.full_url}`)
-
-const categoryMap = ref({})
-function buildTree(list) {
-  const map = Object.fromEntries(list.map(i => [i.id, { ...i, children: [] }]))
-  const roots = []
-  list.forEach(i => (i.parent ? map[i.parent]?.children.push(map[i.id]) : roots.push(map[i.id])))
-  categoryMap.value = map
-  return roots
-}
-function collectIds(node) {
-  const stack = [node], ids = []
-  while (stack.length) {
-    const cur = stack.pop()
-    ids.push(cur.id)
-    if (cur.children?.length) stack.push(...cur.children)
-  }
-  return ids
-}
-function filterTree(nodes, q) {
-  return nodes.map(n => {
-    const hit = n.name.toLowerCase().includes(q)
-    const kids = n.children ? filterTree(n.children, q) : []
-    return (hit || kids.length) ? { ...n, children: kids } : null
-  }).filter(Boolean)
-}
-
-const filteredCategories = computed(() =>
-  categorySearch.value.trim()
-    ? filterTree(categories.value, categorySearch.value.trim().toLowerCase())
-    : categories.value
-)
-const categoryPathString = computed(() => selectedPath.value.map(p => p.name).join(' → '))
-const tagsOfCurrentCategory = computed(() =>
-  !selectedCatIds.value.length
-    ? []
-    : allTags.value.filter(t => selectedCatIds.value.includes(t.category))
-)
-const filteredPages = computed(() => {
-  let list = pages.value
-  if (selectedCatIds.value.length)
-    list = list.filter(p => p.category && selectedCatIds.value.includes(p.category.id))
-  if (selectedTagIds.value.length)
-    list = list.filter(p =>
-      selectedTagIds.value.every(tid => p.tags.some(tag => tag.id === tid))
-    )
-  return list
+const query = ref('')
+const filter = ref('all')
+const loading = ref(true)
+const error = ref('')
+const counts = computed(() => ({
+  all: pages.value.length,
+  published: pages.value.filter((page) => page.published).length,
+  draft: pages.value.filter((page) => !page.published).length,
+}))
+const filters = [
+  { key: 'all', label: 'Все страницы' },
+  { key: 'published', label: 'Опубликованные' },
+  { key: 'draft', label: 'Черновики' },
+]
+const visible = computed(() => {
+  const text = query.value.trim().toLowerCase()
+  return pages.value.filter((page) => {
+    const matchesStatus = filter.value === 'all' || (filter.value === 'published' ? page.published : !page.published)
+    return matchesStatus && [page.name, page.slug].some((value) => value?.toLowerCase().includes(text))
+  })
 })
 
-function handleSelect({ category, path }) {
-  selectedCategory.value = category
-  selectedPath.value = path.concat([{ id: category.id, name: category.name }])
-  selectedCatIds.value = collectIds(category)
+async function load() {
+  loading.value = true
+  error.value = ''
+  try {
+    pages.value = await shortcodesService.drafts()
+  } catch (cause) {
+    error.value = errorMessage(cause)
+  } finally {
+    loading.value = false
+  }
 }
-function resetCategory() {
-  selectedCategory.value = null
-  selectedPath.value = []
-  selectedCatIds.value = []
-  selectedTagIds.value = []
-}
-function toggleTag(id) {
-  const i = selectedTagIds.value.indexOf(id)
-  i === -1 ? selectedTagIds.value.push(id) : selectedTagIds.value.splice(i, 1)
-}
-
-async function removePage(p) {
-  const ok = confirm(`Удалить страницу «${p.name}»? Это действие необратимо.`)
-  if (!ok) return
-  deletingId.value = p.id
-  const r = await shortcodesService.deletePage(p.slug);
-  deletingId.value = null
-  if (!r.success) return alert(r.message || 'Не удалось удалить страницу')
-  pages.value = pages.value.filter(pg => pg.id !== p.id)
-}
-
-async function fetchData() {
-  const pageResp = await shortcodesService.getPages()
-  pages.value = Array.isArray(pageResp.data) ? pageResp.data : pageResp.data.results || []
-
-  const catResp = await shortcodesService.getCategories()
-  categories.value = buildTree(
-    Array.isArray(catResp.data) ? catResp.data : catResp.data.results || []
-  )
-
-  const tagResp = await shortcodesService.getTags()
-  allTags.value = Array.isArray(tagResp.data) ? tagResp.data : tagResp.data.results || []
-}
-watch(selectedCategory, () => (selectedTagIds.value = []))
-onMounted(fetchData)
+onMounted(load)
 </script>
 
+<template>
+  <WorkspaceFrame>
+    <header class="cms-heading">
+      <div>
+        <h1>Страницы сайта</h1>
+        <p>Создавайте страницы из блоков и публикуйте готовые версии.</p>
+      </div>
+      <RouterLink :to="{ name: 'CreatePage' }" class="btn btn-primary cms-btn"><Plus :size="17" /> Новая страница</RouterLink>
+    </header>
+
+    <section class="cms-panel" aria-label="Каталог страниц">
+      <div class="cms-toolbar cms-catalog-toolbar">
+        <div class="cms-catalog-filter" role="group" aria-label="Фильтр по статусу">
+          <button v-for="item in filters" :key="item.key" type="button" :aria-pressed="filter === item.key"
+            :class="{ active: filter === item.key }" @click="filter = item.key">
+            {{ item.label }} <span>{{ counts[item.key] }}</span>
+          </button>
+        </div>
+        <label class="cms-search"><Search :size="17" /><input v-model="query" class="form-control" type="search"
+          aria-label="Поиск страниц" placeholder="Название или адрес" /></label>
+      </div>
+      <p v-if="loading" class="cms-empty" role="status">Загрузка страниц…</p>
+      <div v-else-if="error" class="cms-empty" role="alert">{{ error }} <button class="btn btn-link" @click="load">Повторить</button></div>
+      <p v-else-if="!visible.length" class="cms-empty">{{ pages.length ? 'По этому запросу ничего не найдено.' : 'Здесь появятся созданные страницы.' }}</p>
+      <div v-else class="table-responsive">
+        <table class="table align-middle">
+          <thead><tr><th scope="col">Страница</th><th scope="col">Адрес</th><th scope="col">Статус</th><th scope="col">Действия</th></tr></thead>
+          <tbody>
+            <tr v-for="page in visible" :key="page.id">
+              <td>
+                <RouterLink class="cms-page-name" :to="{ name: 'ShortcodeEditor', params: { id: page.id } }">
+                  <span class="cms-page-icon"><FileText :size="19" /></span>
+                  <strong>{{ page.name }} <small v-if="page.is_homepage">Главная</small></strong>
+                </RouterLink>
+              </td>
+              <td><code class="cms-address">{{ page.full_url }}</code></td>
+              <td><span class="cms-status" :data-tone="pageStatus(page).tone">{{ pageStatus(page).label }}</span></td>
+              <td>
+                <div class="cms-actions">
+                  <RouterLink class="btn btn-outline-secondary btn-sm cms-icon-button" :aria-label="'Редактировать ' + page.name"
+                    :to="{ name: 'ShortcodeEditor', params: { id: page.id } }"><Pencil :size="15" /></RouterLink>
+                  <a v-if="page.published" class="btn btn-outline-secondary btn-sm cms-icon-button"
+                    :href="page.full_url" target="_blank" rel="noopener" :aria-label="'Открыть ' + page.name">
+                    <ArrowUpRight :size="16" />
+                  </a>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </WorkspaceFrame>
+</template>
+
 <style scoped>
-.badge {
-  user-select: none;
-  transition: background 0.15s, color 0.15s;
-}
-
-.tag-badge {
-  font-size: 1.1rem;
-  border-radius: 2rem;
-  cursor: pointer;
-}
-
-.tag-badge.bg-primary {
-  box-shadow: 0 1px 6px #2688eb22;
-}
-
-.card {
-  border-radius: 1.3rem;
-}
-
-.category-tree {
-  min-height: 120px;
-  max-height: 320px;
-  overflow-y: auto;
-  border: 2px solid #e4e7ee !important;
-  background: #f4f7fa;
-}
-
-.btn-danger {
-  --bs-btn-hover-bg: #f8d7da;
-  --bs-btn-hover-border-color: #dc3545;
-}
+.cms-catalog-toolbar { justify-content: space-between; border-bottom: 1px solid var(--cms-border); }
+.cms-catalog-filter { display: flex; flex-wrap: wrap; gap: 5px; }
+.cms-catalog-filter button { border: 0; border-radius: 8px; background: none; color: var(--cms-muted); padding: 8px 11px; font-size: .86rem; font-weight: 650; }
+.cms-catalog-filter button.active { background: #3158cf16; color: var(--cms-accent); }
+.cms-catalog-filter span { opacity: .8; padding-left: 3px; }
+.cms-search { position: relative; color: var(--cms-muted); }
+.cms-search svg { position: absolute; left: 12px; top: 11px; }
+.cms-search input { min-width: 225px; padding-left: 37px; }
+.cms-page-name { display: flex; gap: 10px; align-items: center; color: var(--cms-text); min-width: 175px; }
+.cms-page-name strong { font-weight: 680; }
+.cms-page-name small { display: block; color: var(--cms-muted); font-weight: 500; font-size: .74rem; }
+.cms-page-icon { height: 36px; width: 36px; display: grid; place-items: center; background: #3158cf14; color: var(--cms-accent); border-radius: 10px; flex: none; }
+.cms-address { color: var(--cms-muted); overflow-wrap: anywhere; }
 </style>

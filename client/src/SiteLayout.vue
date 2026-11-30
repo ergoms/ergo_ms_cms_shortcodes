@@ -1,186 +1,90 @@
-<template>
-  <div class="container py-5">
-    <div class="card shadow-lg rounded-3 overflow-hidden border-0">
-      <div class="card-header bg-white border-bottom-0">
-        <h2 class="mb-0 text-primary">Глобальная разметка</h2>
-      </div>
-
-      <div class="card-body">
-        <form @submit.prevent="save">
-          <div class="row g-4">
-            <div class="col-md-6">
-              <label class="form-label fw-semibold text-secondary">Шапка</label>
-              <select
-                v-model.number="layout.header_template"
-                class="form-select form-select-lg shadow-sm"
-              >
-                <option :value="null">— нет —</option>
-                <option v-for="t in templates" :key="t.id" :value="t.id">
-                  {{ t.name }}
-                </option>
-              </select>
-            </div>
-
-            <div class="col-md-6">
-              <label class="form-label fw-semibold text-secondary">Подвал</label>
-              <select
-                v-model.number="layout.footer_template"
-                class="form-select form-select-lg shadow-sm"
-              >
-                <option :value="null">— нет —</option>
-                <option v-for="t in templates" :key="t.id" :value="t.id">
-                  {{ t.name }}
-                </option>
-              </select>
-            </div>
-          </div>
-
-          <hr class="my-5" />
-
-          <h4 class="text-primary mb-3">Пункты меню (страницы)</h4>
-
-          <!-- Поиск -->
-          <input
-            v-model.trim="search"
-            type="text"
-            class="form-control mb-3"
-            placeholder="Найти страницу…"
-          />
-
-          <!-- список страниц с чек-боксами -->
-          <div class="menu-list border rounded p-3 mb-3" style="max-height: 280px; overflow: auto">
-            <table class="table table-sm align-middle mb-0">
-              <tbody>
-                <tr v-for="p in filteredPages" :key="p.id">
-                  <td style="width: 42px">
-                    <input
-                      class="form-check-input"
-                      type="checkbox"
-                      :value="p.id"
-                      v-model="selectedPageIds"
-                    />
-                  </td>
-                  <td>
-                    <span class="fw-semibold">{{ p.name }}</span>
-                    <div class="small text-muted">{{ p.full_url }}</div>
-                  </td>
-                </tr>
-                <tr v-if="!filteredPages.length">
-                  <td colspan="2" class="text-center text-muted py-3">Ничего не найдено</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-
-          <div v-if="selectedPages.length" class="mb-4">
-            <span class="badge bg-secondary me-1 mb-1" v-for="p in selectedPages" :key="p.id">
-              {{ p.name }}
-            </span>
-          </div>
-
-          <div class="d-flex justify-content-end mt-4">
-            <button class="btn btn-primary btn-lg px-5 shadow" :disabled="saving">
-              <span v-if="saving" class="spinner-border spinner-border-sm me-2"></span>
-              Сохранить
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
-  </div>
-</template>
-
 <script setup>
-import { ref, computed, onMounted } from 'vue'
-import { shortcodesService } from './js/shortcodesService.js'
+import { computed, onMounted, ref } from 'vue'
+import { Check } from 'lucide-vue-next'
+import WorkspaceFrame from './WorkspaceFrame.vue'
+import PublicCanvas from './PublicCanvas.vue'
+import { errorMessage, shortcodesService } from './js/shortcodesService.js'
 
-const templates = ref([])
+const layout = ref(null)
 const pages = ref([])
-const layout = ref({
-  id: null,
-  header_template: null,
-  footer_template: null,
-  menu_pages: [],
-})
-const search = ref('')
-const saving = ref(false)
+const templates = ref([])
+const loading = ref(true)
+const busy = ref(false)
+const error = ref('')
+const notice = ref('')
+const headerTemplates = computed(() => templates.value.filter((item) => item.component_type === 'Header' || item.id === layout.value?.header_template))
+const footerTemplates = computed(() => templates.value.filter((item) => item.component_type === 'Footer' || item.id === layout.value?.footer_template))
+const menu = computed(() => pages.value.filter((page) => page.published && layout.value?.menu_pages.includes(page.id)))
+const preview = computed(() => [layout.value?.header_template, layout.value?.footer_template]
+  .map((id) => templates.value.find((item) => item.id === id)).filter(Boolean)
+  .map((item) => ({ ...item, uid: 'layout-' + item.id, children: [] })))
 
-const selectedPageIds = computed({
-  get: () => layout.value.menu_pages,
-  set: (ids) => {
-    layout.value.menu_pages = ids
-  },
-})
-
-const filteredPages = computed(() => {
-  const q = search.value.toLowerCase()
-  return pages.value.filter(
-    (p) => p.name.toLowerCase().includes(q) || p.full_url.toLowerCase().includes(q)
-  )
-})
-
-const selectedPages = computed(() =>
-  pages.value.filter((p) => selectedPageIds.value.includes(p.id))
-)
-
-async function load() {
-  const [tplResp, layResp, pageResp] = await Promise.all([
-    shortcodesService.getTemplates(),
-    shortcodesService.getSiteLayout(),
-    shortcodesService.getPages(),
-  ])
-
-  templates.value = tplResp.data || []
-
-  const exist = Array.isArray(layResp.data) ? layResp.data[0] : layResp.data
-  if (exist) {
-    layout.value = {
-      id: exist.id,
-      header_template: exist.header_template,
-      footer_template: exist.footer_template,
-      menu_pages: exist.menu_pages || [],
-    }
-  }
-
-  pages.value = pageResp.data || []
-}
-
-async function save() {
-  saving.value = true
+onMounted(async () => {
   try {
-    const payload = {
-      header_template: layout.value.header_template,
-      footer_template: layout.value.footer_template,
-      menu_pages: selectedPageIds.value, // <-- массив чисел
-    }
-
-    if (layout.value.id) {
-      await shortcodesService.updateSiteLayout(layout.value.id, payload)
-    } else {
-      const r = await shortcodesService.createSiteLayout(payload)
-      layout.value.id = r.data.id
-    }
-
-    alert('Сохранено ✔')
-  } catch (e) {
-    logError(e)
-    alert('Ошибка: ' + (e.response?.data?.detail || e.message))
+    const [settings, available, drafts] = await Promise.all([
+      shortcodesService.layoutEditor(), shortcodesService.templates(), shortcodesService.drafts(),
+    ])
+    layout.value = settings
+    templates.value = available
+    pages.value = drafts
+  } catch (cause) {
+    error.value = errorMessage(cause)
   } finally {
-    saving.value = false
+    loading.value = false
+  }
+})
+
+async function apply() {
+  busy.value = true
+  error.value = ''
+  notice.value = ''
+  try {
+    await shortcodesService.applyLayout(layout.value)
+    notice.value = 'Разметка применена ко всем опубликованным страницам.'
+  } catch (cause) {
+    error.value = errorMessage(cause)
+  } finally {
+    busy.value = false
   }
 }
-
-onMounted(load)
 </script>
 
+<template>
+  <WorkspaceFrame active="Layouts">
+    <header class="cms-heading"><div><h1>Разметка сайта</h1><p>Шапка, подвал и ссылки, общие для опубликованных страниц.</p></div></header>
+    <p v-if="error" class="alert alert-danger" role="alert">{{ error }}</p>
+    <p v-if="notice" class="alert alert-success" role="status">{{ notice }}</p>
+    <p v-if="loading" class="cms-empty" role="status">Загрузка настроек…</p>
+    <div v-else-if="layout" class="cms-layout-editor">
+      <form class="cms-panel cms-form-panel" @submit.prevent="apply">
+        <label class="cms-field">Шапка
+          <select v-model="layout.header_template" class="form-select">
+            <option :value="null">Без шапки</option>
+            <option v-for="item in headerTemplates" :key="item.id" :value="item.id">{{ item.name }}</option>
+          </select>
+        </label>
+        <label class="cms-field">Подвал
+          <select v-model="layout.footer_template" class="form-select">
+            <option :value="null">Без подвала</option>
+            <option v-for="item in footerTemplates" :key="item.id" :value="item.id">{{ item.name }}</option>
+          </select>
+        </label>
+        <fieldset class="mb-3">
+          <legend class="h6">Страницы в меню</legend>
+          <label v-for="page in pages" :key="page.id" class="form-check">
+            <input v-model="layout.menu_pages" :value="page.id" type="checkbox" class="form-check-input" />
+            {{ page.name }} <small v-if="!page.published" class="cms-muted">· появится после публикации</small>
+          </label>
+          <p v-if="!pages.length" class="cms-muted small">Сначала создайте страницу.</p>
+        </fieldset>
+        <button type="submit" class="btn btn-primary cms-btn" :disabled="busy"><Check :size="16" /> Применить разметку</button>
+      </form>
+      <section class="cms-panel p-3"><h2 class="mb-3">Предпросмотр разметки</h2><PublicCanvas :components="preview" :menu="menu" preview /></section>
+    </div>
+  </WorkspaceFrame>
+</template>
+
 <style scoped>
-.container {
-  max-width: 900px;
-}
-.menu-list table {
-  table-layout: fixed;
-}
-.menu-list td {
-  vertical-align: middle;
-}
+.cms-layout-editor { display: grid; grid-template-columns: minmax(250px, .8fr) minmax(0, 1.2fr); gap: 16px; align-items: start; }
+@media (max-width: 760px) { .cms-layout-editor { grid-template-columns: minmax(0, 1fr); } }
 </style>

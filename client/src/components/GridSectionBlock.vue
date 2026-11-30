@@ -1,98 +1,42 @@
 <script setup>
-import { computed, ref, onMounted, watch } from 'vue'
-import RecursiveRenderer from '../editor/RecursiveRenderer.vue'
-import PageCardBlock from '../components/PageCardBlock.vue'
+import { computed, ref, watch } from 'vue'
+import PageCardBlock from './PageCardBlock.vue'
 import { shortcodesService } from '../js/shortcodesService.js'
 
-const props = defineProps({ component: Object })
-const node = computed(() => props.component ?? { extra_data: {}, children: [] })
-const childrenList = computed(() => Array.isArray(node.value.children)
-    ? node.value.children : [])
+const props = defineProps({ component: { type: Object, required: true } })
+const pages = ref([])
+const failed = ref(false)
+const cols = computed(() => Math.min(4, Math.max(1, Number(props.component.extra_data.cols) || 3)))
+const limit = computed(() => Math.min(20, Math.max(1, Number(props.component.extra_data.limit) || 6)))
+const latest = computed(() => props.component.extra_data.show_latest ?? Boolean(props.component.extra_data.category_id))
 
-const cols = computed(() => node.value.extra_data?.cols ?? 3)
-const limit = computed(() => node.value.extra_data?.limit ?? 6)
-const categoryId = computed(() => node.value.extra_data?.category_id ?? null)
-const templateId = computed(() => node.value.extra_data?.template_id ?? null)
-
-const autoCards = ref([])
-const cardTpl = ref(null)
-
-async function loadTemplate() {
-    cardTpl.value = null
-    if (!templateId.value) return
-    const r = await shortcodesService.getTemplate(templateId.value)
-    if (r.success) cardTpl.value = r.data
-}
-
-async function fetchLatest() {
-    autoCards.value = []
-    if (!categoryId.value) return
-    const { success, data } = await shortcodesService.getLatestPages(
-        categoryId.value, limit.value)
-    if (success) autoCards.value = data
-}
-
-onMounted(() => { fetchLatest(); loadTemplate() })
-watch([categoryId, limit], fetchLatest)
-watch(templateId, loadTemplate)
-
-const makeCardComponent = (p) => {
-    if (!cardTpl.value) {
-        return {
-            component_type: 'PageCard',
-            uid: `auto-${p.id}`,
-            extra_data: {
-                title: p.name,
-                path: p.full_url,
-                image: p.preview_image,
-                tags: p.tags,
-            }
-        }
-    }
-    return {
-        template: cardTpl.value.id,
-        template_name: cardTpl.value.name,
-        component_type: cardTpl.value.component_type,
-        uid: `auto-${p.id}`,
-        class_list: cardTpl.value.class_list,
-        allow_children: cardTpl.value.allow_children,
-        icon_name: cardTpl.value.icon_name,
-        extra_data: {
-            ...cardTpl.value.extra_data,
-            title: p.name,
-            path: p.full_url,
-            image: p.preview_image,
-            tags: p.tags,
-        },
-        children: [],
-    }
-}
+watch([latest, limit], async ([show, count], _, onCleanup) => {
+  let current = true
+  onCleanup(() => { current = false })
+  pages.value = []
+  failed.value = false
+  if (!show) return
+  try {
+    const results = await shortcodesService.latestPages(count)
+    if (current) pages.value = results
+  } catch {
+    if (current) failed.value = true
+  }
+}, { immediate: true })
 </script>
 
 <template>
-    <section class="container my-4">
-        <div :class="`row row-cols-1 row-cols-md-${cols} g-4`">
-            <!-- вручную вложенные -->
-            <div v-for="child in childrenList" :key="child.uid || child.id" class="col">
-                <RecursiveRenderer :component="child" />
-            </div>
-
-            <!-- авто-страницы -->
-            <div v-for="p in autoCards" :key="`auto-${p.id}`" class="col">
-                <template v-if="cardTpl">
-                    <RecursiveRenderer :component="makeCardComponent(p)" />
-                </template>
-                <template v-else>
-                    <PageCardBlock :component="makeCardComponent(p)" />
-                </template>
-            </div>
-        </div>
-    </section>
+  <div class="cms-render-grid" :class="component.class_list" :style="{ '--cms-columns': cols }">
+    <slot />
+    <PageCardBlock v-for="page in pages" :key="page.id" :component="{
+      class_list: [], extra_data: { title: page.name, path: page.full_url, image: page.preview_image },
+    }" />
+    <p v-if="failed" class="small" role="status">Не удалось загрузить последние страницы.</p>
+  </div>
 </template>
 
 <style scoped>
-.card-img-top {
-    max-height: 180px;
-    object-fit: cover;
-}
+.cms-render-grid { display: grid; grid-template-columns: repeat(var(--cms-columns), minmax(0, 1fr)); gap: 14px; margin: 10px 0 24px; }
+@media (max-width: 700px) { .cms-render-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 480px) { .cms-render-grid { grid-template-columns: minmax(0, 1fr); } }
 </style>

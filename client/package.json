@@ -1,0 +1,8 @@
+{
+  "name": "@ergo-ms/cms-shortcodes",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "dompurify": "3.4.16"
+  }
+}
