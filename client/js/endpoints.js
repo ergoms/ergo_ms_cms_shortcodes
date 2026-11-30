@@ -1,24 +1,17 @@
+const root = 'cms_shortcodes/'
+
 export const endpoints = {
   shortcodes: {
-    latest: 'cms_shortcodes/pages/latest/',
-    templates: 'cms_shortcodes/templates/',
-    pages: 'cms_shortcodes/pages/',
-    instances: 'cms_shortcodes/instances/',
-    instancesTree: 'cms_shortcodes/instances/tree/',
-    categories: 'cms_shortcodes/categories/',
-    pageByPath: 'cms_shortcodes/pages/by_path/',
-    layout: 'cms_shortcodes/layout/',
+    pages: root + 'pages/',
+    latest: root + 'pages/latest/',
+    pageByPath: root + 'pages/by_path/',
+    drafts: root + 'editor/pages/',
+    instances: root + 'instances/',
+    instancesTree: root + 'instances/tree/',
+    templates: root + 'templates/',
+    categories: root + 'categories/',
+    layout: root + 'layout/',
+    layoutEditor: root + 'editor/layout/',
+    imagePreview: root + 'editor/image/',
   },
-  categories: {
-    list: 'settings/categories/',
-    create: 'settings/categories/',
-    update: (id) => `settings/categories/${id}/`,
-    delete: (id) => `settings/categories/${id}/`
-  },
-  tags: {
-    list: 'settings/tags/',
-    create: 'settings/tags/',
-    update: (id) => `settings/tags/${id}/`,
-    delete: (id) => `settings/tags/${id}/`
-  }
 }

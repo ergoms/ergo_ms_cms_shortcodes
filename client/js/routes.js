@@ -1,98 +1,58 @@
+const editor = (title) => ({ title, requiresAuth: true, shortcodesEditor: true })
+const pages = () => import('../src/AllPages.vue')
+const edit = () => import('../src/editor/ShortcodeEditor.vue')
+
 export default {
   Shortcodes: {
     path: '/shortcodes',
-    component: '@/modules/cms_shortcodes/client/src/ParentLayout.vue',
+    component: pages,
     redirect: 'MainShortcodePage',
-    meta: {
-      title: 'Конструктор сайта',
-      requiresAuth: true
-    }
+    meta: editor('Конструктор сайта'),
   },
   MainShortcodePage: {
     path: '/shortcodes/editor',
-    component: '@/modules/cms_shortcodes/client/src/editor/MainPage.vue',
-    meta: {
-      title: 'Главная',
-      requiresAuth: true
-    }
-  },
-  ShortcodeEditor: {
-    path: '/shortcodes/editor/:id?',
-    component: '@/modules/cms_shortcodes/client/src/editor/ShortcodeEditor.vue',
-    meta: {
-      title: 'Редактор страниц',
-      requiresAuth: true
-    }
-  },
-  Templates: {
-    path: '/shortcodes/templates',
-    component: '@/modules/cms_shortcodes/client/src/editor/TemplateManager.vue',
-    meta: {
-      title: 'Компоненты',
-      requiresAuth: true
-    }
-  },
-  Layouts: {
-    path: '/shortcodes/site-layouts',
-    component: '@/modules/cms_shortcodes/client/src/SiteLayout.vue',
-    meta: {
-      title: 'Разметка сайта',
-      requiresAuth: true
-    }
-  },
-  Categories: {
-    path: '/shortcodes/categories',
-    component: '@/modules/cms_shortcodes/client/src/editor/PageCategories.vue',
-    meta: {
-      title: 'Категории страниц',
-      requiresAuth: true
-    }
-  },
-  PageCategoriesManager: {
-    path: '/shortcodes/categories/manager',
-    component: '@/modules/cms_shortcodes/client/src/editor/CategoriesManagerPage.vue',
-    meta: {
-      title: 'Создание категорий',
-      requiresAuth: true
-    }
-  },
-  TagsManager: {
-    path: '/shortcodes/categories/tags',
-    component: '@/modules/cms_shortcodes/client/src/editor/TagsManagerPage.vue',
-    meta: {
-      title: 'Создание тегов',
-      requiresAuth: true
-    }
-  },
-  CreatePage: {
-    path: '/shortcodes/create-page',
-    component: '@/modules/cms_shortcodes/client/src/editor/CreatePage.vue',
-    meta: {
-      title: 'Создание страниц',
-      requiresAuth: true
-    }
+    component: pages,
+    meta: editor('Страницы сайта'),
   },
   Pages: {
     path: '/shortcodes/pages',
-    component: '@/modules/cms_shortcodes/client/src/AllPages.vue',
-    meta: {
-      title: 'Страницы',
-      requiresAuth: true
-    }
+    component: pages,
+    redirect: 'MainShortcodePage',
+    meta: editor('Страницы сайта'),
+  },
+  ShortcodeEditor: {
+    path: '/shortcodes/editor/:id',
+    component: edit,
+    meta: editor('Редактор страницы'),
+  },
+  ShortcodesLegacyEditor: {
+    path: '/shortcodes/shortcode-editor',
+    component: edit,
+    meta: editor('Редактор страницы'),
+  },
+  CreatePage: {
+    path: '/shortcodes/create-page',
+    component: () => import('../src/editor/CreatePage.vue'),
+    meta: editor('Новая страница'),
+  },
+  Templates: {
+    path: '/shortcodes/templates',
+    component: () => import('../src/editor/TemplateManager.vue'),
+    meta: editor('Шаблоны блоков'),
   },
   TemplateEditor: {
-    path: '/shortcodes/templates/:id?',
-    component: '@/modules/cms_shortcodes/client/src/editor/TemplateEditor.vue',
-    meta: {
-      title: 'Редактор компонентов',
-      requiresAuth: true
-    }
+    path: '/shortcodes/templates/:id',
+    component: () => import('../src/editor/TemplateEditor.vue'),
+    meta: editor('Редактор шаблона'),
+  },
+  Layouts: {
+    path: '/shortcodes/site-layouts',
+    component: () => import('../src/SiteLayout.vue'),
+    meta: editor('Разметка сайта'),
   },
   CmsAnyDepthPage: {
     path: '/shortcodes/:parts(.*)+',
-    component: '@/modules/cms_shortcodes/client/src/CmsPage.vue',
-    meta: {
-      public: true
-    }
-  }
+    component: () => import('../src/CmsPage.vue'),
+    meta: { title: 'Страница сайта', public: true },
+  },
 }

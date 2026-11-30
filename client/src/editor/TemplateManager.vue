@@ -1,87 +1,65 @@
-<template>
-  <div class="container py-4">
-    <div class="d-flex justify-content-between align-items-center mb-4">
-      <h2 class="m-0">Шаблоны компонентов</h2>
-      <button class="btn btn-primary" @click="createNew">+ Новый шаблон</button>
-    </div>
-
-    <div v-if="loading" class="text-center py-5">
-      <div class="spinner-border" role="status"></div>
-    </div>
-
-    <div v-else class="row row-cols-1 row-cols-sm-2 row-cols-lg-3 g-4">
-      <div v-for="tpl in templates" :key="tpl.id" class="col">
-        <div class="card h-100 shadow-sm">
-          <div class="card-header bg-primary text-muted">
-            <small class="text-light fw-bold">ID: {{ tpl.id }}</small>
-          </div>
-          <div class="card-body d-flex flex-column">
-            <div class="d-flex align-items-center mb-2">
-              <h5 class="card-title mb-0 me-2">{{ tpl.name }}</h5>
-              <component :is="Icons[tpl.icon_name] || Icons.Box" />
-            </div>
-            <h6 class="card-subtitle mb-3 text-capitalize">{{ tpl.component_type }}</h6>
-            <div class="mb-3">
-              <span :class="['badge', tpl.is_active ? 'bg-success' : 'bg-danger']">
-                {{ tpl.is_active ? 'Активен' : 'Не активен' }}
-              </span>
-            </div>
-            <div class="mt-auto d-flex justify-content-between">
-              <button class="btn btn-sm btn-outline-primary" @click="editTemplate(tpl.id)">
-                ✏️ Редактировать
-              </button>
-              <button class="btn btn-sm btn-outline-danger" @click="removeTemplate(tpl.id)">
-                🗑️ Удалить
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-</template>
-
 <script setup>
-import { ref, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
-import { shortcodesService } from '../js/shortcodesService.js'
-import * as Icons from 'lucide-vue-next'
+import { onMounted, ref } from 'vue'
+import { Blocks, Plus } from 'lucide-vue-next'
+import WorkspaceFrame from '../WorkspaceFrame.vue'
+import { errorMessage, shortcodesService } from '../js/shortcodesService.js'
 
-const router = useRouter()
 const templates = ref([])
 const loading = ref(true)
+const busy = ref(false)
+const error = ref('')
 
 async function load() {
   loading.value = true
-  const res = await shortcodesService.getTemplates()
-  if (res.success) templates.value = res.data
-  loading.value = false
+  error.value = ''
+  try {
+    templates.value = await shortcodesService.templates()
+  } catch (cause) {
+    error.value = errorMessage(cause)
+  } finally {
+    loading.value = false
+  }
 }
-
-function editTemplate(id) {
-  router.push({ name: 'TemplateEditor', params: { id } })
-}
-
-async function removeTemplate(id) {
-  if (!confirm('Удалить шаблон?')) return
-  const res = await shortcodesService.deleteTemplate(id)
-  if (res.success) load()
-  else alert('Ошибка: ' + JSON.stringify(res.errors))
-}
-
-function createNew() {
-  router.push({ name: 'TemplateEditor', params: { id: 'new' } })
-}
-
 onMounted(load)
+
+async function installDefaults() {
+  busy.value = true
+  try {
+    await shortcodesService.installTemplates()
+    await load()
+  } catch (cause) {
+    error.value = errorMessage(cause)
+  } finally {
+    busy.value = false
+  }
+}
 </script>
 
+<template>
+  <WorkspaceFrame active="Templates">
+    <header class="cms-heading">
+      <div><h1>Шаблоны блоков</h1><p>Задайте содержимое и оформление блоков, которые будут доступны в редакторе.</p></div>
+      <div class="cms-actions">
+        <button class="btn btn-outline-secondary" type="button" :disabled="busy" @click="installDefaults">Добавить базовые шаблоны</button>
+        <RouterLink :to="{ name: 'TemplateEditor', params: { id: 'new' } }" class="btn btn-primary"><Plus :size="17" /> Новый шаблон</RouterLink>
+      </div>
+    </header>
+    <p v-if="error" class="alert alert-danger" role="alert">{{ error }}</p>
+    <p v-if="loading" class="cms-empty" role="status">Загрузка шаблонов…</p>
+    <p v-else-if="!templates.length" class="cms-empty">Добавьте базовые шаблоны или создайте свой.</p>
+    <div v-else class="cms-template-grid">
+      <RouterLink v-for="item in templates" :key="item.id" class="cms-panel cms-template-card" :to="{ name: 'TemplateEditor', params: { id: item.id } }">
+        <Blocks :size="19" /><strong>{{ item.name }}</strong>
+        <small>{{ item.component_type || 'Без типа' }}<span v-if="!item.is_active"> · Скрыт</span></small>
+      </RouterLink>
+    </div>
+  </WorkspaceFrame>
+</template>
+
 <style scoped>
-.card:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12);
-  transition:
-    transform 0.2s,
-    box-shadow 0.2s;
-}
+.cms-template-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(185px, 1fr)); gap: 14px; }
+.cms-template-card { display: grid; gap: 8px; padding: 17px; color: var(--cms-text); }
+.cms-template-card:hover { border-color: var(--cms-accent); }
+.cms-template-card svg { color: var(--cms-accent); }
+.cms-template-card small { color: var(--cms-muted); }
 </style>

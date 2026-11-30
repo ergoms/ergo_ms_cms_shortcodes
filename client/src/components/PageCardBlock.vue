@@ -1,50 +1,26 @@
 <script setup>
 import { computed } from 'vue'
-import placeholder from '../assets/placeholder.svg'
+import { ArrowUpRight } from 'lucide-vue-next'
+import { safeUrl } from '../js/content.js'
 
-const props = defineProps({
-    component: { type: Object, required: true }
-})
-
-const extra = computed(() => props.component.extra_data || {})
-const title = computed(() => extra.value.title || 'Без названия')
-const path = computed(() => extra.value.path || '#')
-const img = computed(() => extra.value.image || placeholder)
-const tags = computed(() =>
-    Array.isArray(extra.value.tags) ? extra.value.tags : []
-)
-
-const cardClasses = computed(() => {
-    const base = ['card', 'h-100', 'shadow-sm']
-    const custom = Array.isArray(props.component.class_list)
-        ? props.component.class_list
-        : []
-    return [...base, ...custom]
-})
+const props = defineProps({ component: { type: Object, required: true } })
+const data = computed(() => props.component.extra_data)
+const href = computed(() => safeUrl(data.value.path))
+const image = computed(() => safeUrl(data.value.image, { image: true }))
 </script>
 
 <template>
-    <router-link :to="path" class="text-decoration-none">
-        <div :class="cardClasses">
-            <img :src="img" class="card-img-top" :alt="title" />
-
-            <div class="card-body d-flex flex-column justify-content-center text-center">
-                <h5 class="card-title mb-2">{{ title }}</h5>
-
-                <!-- бейджи тегов -->
-                <div v-if="tags.length" class="d-flex flex-wrap justify-content-center gap-1">
-                    <span v-for="t in tags" :key="t.id || t" class="badge bg-primary">
-                        {{ t.name || t }}
-                    </span>
-                </div>
-            </div>
-        </div>
-    </router-link>
+  <component :is="href ? 'a' : 'div'" class="cms-page-card" :class="component.class_list" :href="href || undefined">
+    <img v-if="image" :src="image" alt="" loading="lazy" />
+    <div><strong>{{ data.title || 'Страница' }}</strong><ArrowUpRight v-if="href" :size="17" /></div>
+    <p v-if="data.description">{{ data.description }}</p>
+  </component>
 </template>
 
 <style scoped>
-.card-img-top {
-    max-height: 180px;
-    object-fit: cover;
-}
+.cms-page-card { display: block; color: #152438; background: #fff; border: 1px solid #dbe4ed; border-radius: 14px; padding: 18px; text-decoration: none; height: 100%; }
+.cms-page-card[href]:hover { border-color: #3158cf; }
+.cms-page-card div { display: flex; justify-content: space-between; gap: 8px; }
+.cms-page-card img { width: 100%; max-height: 170px; object-fit: cover; border-radius: 8px; margin-bottom: 12px; }
+.cms-page-card p { margin: 8px 0 0; color: #56657b; font-size: .92em; }
 </style>

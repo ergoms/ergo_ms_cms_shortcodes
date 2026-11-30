@@ -1,5 +1,5 @@
+from django.conf import settings
 from django.db import models
-from django.contrib.auth.models import User
 
 
 class CmsShortcodeCategory(models.Model):
@@ -20,7 +20,7 @@ class CmsShortcodeTemplate(models.Model):
     is_active = models.BooleanField(default=True)
     icon_name = models.CharField(max_length=100, blank=True, null=True, help_text='Имя иконки из lucide-vue-next')
     allow_children = models.BooleanField(default=False, help_text='Можно ли вкладывать в этот компонент другие компоненты')
-    creator = models.ForeignKey(User, on_delete=models.CASCADE)
+    creator = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
     date_of_creation = models.DateField(auto_now_add=True)
     last_update = models.DateTimeField(auto_now=True)
     position = models.PositiveIntegerField(default=0)
@@ -34,7 +34,7 @@ class CmsShortcodeTemplate(models.Model):
 class CmsPage(models.Model):
     name = models.CharField(max_length=100, unique=True)
     slug = models.SlugField(max_length=100, unique=True, blank=True, null=True)
-    creator = models.ForeignKey(User, on_delete=models.CASCADE)
+    creator = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
     date_of_creation = models.DateTimeField(auto_now_add=True)
     last_update = models.DateTimeField(auto_now=True)
     is_homepage = models.BooleanField(
@@ -43,19 +43,23 @@ class CmsPage(models.Model):
         help_text="Является ли эта страница главной"
     )
 
+    published_data = models.JSONField(null=True, blank=True)
+    published_at = models.DateTimeField(null=True, blank=True)
+    published_homepage = models.BooleanField(default=False)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=['published_homepage'],
+                condition=models.Q(published_homepage=True),
+                name='cms_shortcodes_one_public_homepage',
+            ),
+        ]
+
     def get_full_url(self):
-        return f'/{self.slug}' if self.slug else '/'
+        return f'/shortcodes/{self.slug or "home"}'
 
     full_url = property(get_full_url)
-
-    @classmethod
-    def get_homepage(cls):
-        return cls.objects.filter(is_homepage=True).first()
-
-    def save(self, *args, **kwargs):
-        if self.is_homepage:
-            CmsPage.objects.filter(is_homepage=True).exclude(pk=self.pk).update(is_homepage=False)
-        super().save(*args, **kwargs)
 
     def __str__(self):
         return self.name
@@ -86,6 +90,7 @@ class CmsShortcodeInstance(models.Model):
 
 
 class SiteLayout(models.Model):
+    applied_blocks = models.JSONField(default=list, blank=True)
     header_template = models.ForeignKey(
         CmsShortcodeTemplate,
         null=True, blank=True,
