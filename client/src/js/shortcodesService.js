@@ -38,7 +38,8 @@ export const shortcodesService = {
       allowedTypes: ['png', 'jpg', 'jpeg', 'webp', 'gif'],
       maxSize: 10 * 1024 * 1024,
     }))
-    return '/media/' + upload.path.split('/').filter(Boolean).map(encodeURIComponent).join('/')
+    const preview = await get(ep.imagePreview, { path: upload.path })
+    return { path: upload.path, url: preview.url }
   },
 }
 

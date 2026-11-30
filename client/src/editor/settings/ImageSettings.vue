@@ -14,7 +14,9 @@ async function upload(event) {
   loading.value = true
   error.value = ''
   try {
-    props.component.extra_data.src = await shortcodesService.uploadImage(file)
+    const image = await shortcodesService.uploadImage(file)
+    props.component.extra_data.media_path = image.path
+    props.component.extra_data.src = image.url
   } catch (cause) {
     error.value = errorMessage(cause)
   } finally {
@@ -22,12 +24,20 @@ async function upload(event) {
     event.target.value = ''
   }
 }
+
+function setAddress(event) {
+  delete props.component.extra_data.media_path
+  props.component.extra_data.src = event.target.value.trim()
+}
 </script>
 
 <template>
   <div>
     <img v-if="src" :src="src" :alt="component.extra_data.alt || ''" class="cms-image-preview mb-3" />
-    <label class="cms-field">Адрес изображения<input v-model.trim="component.extra_data.src" class="form-control" /></label>
+    <label class="cms-field">Адрес изображения
+      <input :value="component.extra_data.media_path ? '' : component.extra_data.src" class="form-control"
+        :placeholder="component.extra_data.media_path ? 'Загружено в хранилище' : ''" @input="setAddress" />
+    </label>
     <label class="cms-field">Файл изображения
       <input class="form-control form-control-sm" type="file" accept="image/png,image/jpeg,image/webp,image/gif"
         :disabled="loading" @change="upload" />

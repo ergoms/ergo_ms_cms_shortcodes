@@ -131,13 +131,31 @@ class PublicationTests(APITestCase):
         self.create_page('draft')
         self.client.force_authenticate(self.admin)
         self.assertEqual(self.publish(page).status_code, 200)
-        page.name = 'Частное название'
-        page.save()
+        draft_url = reverse('shortcode-draft-detail', args=[page.pk])
+        self.assertEqual(self.client.patch(draft_url, {'name': 'Частное название'}).status_code, 200)
         self.client.force_authenticate(None)
         result = self.client.get(reverse('shortcode-page-list'), {'summary': '1'})
         self.assertEqual(result.data, [
             {'id': page.pk, 'name': 'example', 'full_url': '/shortcodes/example'},
         ])
+
+    def test_uploaded_image_uses_scoped_media_path_and_fresh_public_url(self):
+        page = self.create_page()
+        detail = reverse('shortcode-draft-detail', args=[page.pk])
+        preview = reverse('shortcode-editor-image')
+        image = 'cms_shortcodes/images/example.png'
+        self.client.force_authenticate(self.admin)
+        self.assertEqual(self.client.get(preview, {'path': 'avatars/example.png'}).status_code, 400)
+        result = self.client.patch(detail, {'blocks': [
+            self.row('image', extra_data={'media_path': image, 'src': '/stale'}),
+        ]}, format='json')
+        self.assertEqual(result.status_code, 200, result.data)
+        self.assertEqual(page.instances.get().extra_data, {'media_path': image})
+        self.assertIn('/serve/' + image, result.data['instances'][0]['extra_data']['src'])
+        self.assertEqual(self.publish(page).status_code, 200)
+        self.client.force_authenticate(None)
+        self.assertIn(self.client.get(preview, {'path': image}).status_code, (401, 403))
+        self.assertIn('signature=', self.by_path('example').data['instances'][0]['extra_data']['src'])
 
 
 class ExistingContentMigrationTests(TransactionTestCase):

@@ -2,7 +2,7 @@ from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
 from .views import (
-    DraftDetailView, DraftListView, InstanceViewSet, LayoutEditorView, PageByFullPathView,
+    DraftDetailView, DraftListView, ImagePreviewView, InstanceViewSet, LayoutEditorView, PageByFullPathView,
     PageViewSet, PublicationView, ShortcodeCategoryViewSet, SiteLayoutView, TemplateViewSet,
 )
 
@@ -17,6 +17,7 @@ urlpatterns = [
     path('layout/', SiteLayoutView.as_view(), name='shortcode-site-layout'),
     path('layout/<int:pk>/', SiteLayoutView.as_view(), name='shortcode-site-layout-detail'),
     path('editor/layout/', LayoutEditorView.as_view(), name='shortcode-editor-layout'),
+    path('editor/image/', ImagePreviewView.as_view(), name='shortcode-editor-image'),
     path('editor/pages/', DraftListView.as_view(), name='shortcode-draft-list'),
     path('editor/pages/<int:pk>/', DraftDetailView.as_view(), name='shortcode-draft-detail'),
     path('editor/pages/<int:pk>/publication/', PublicationView.as_view(), name='shortcode-publication'),

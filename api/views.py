@@ -9,6 +9,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .blocks import flatten_blocks, page_blocks, replace_blocks, touch_page
+from .media import image_url, renderable_blocks
 from .models import CmsPage, CmsShortcodeCategory, CmsShortcodeInstance, CmsShortcodeTemplate, SiteLayout
 from .permissions import CanManageShortcodes
 from .publishing import layout_blocks, page_data, publish_page, published_pages
@@ -200,6 +201,16 @@ class PublicationView(APIView):
         return Response(PageSerializer(page).data)
 
 
+class ImagePreviewView(APIView):
+    permission_classes = EDITOR
+
+    def get(self, request):
+        url = image_url(request.query_params.get('path'))
+        if url is None:
+            raise serializers.ValidationError({'path': 'Выберите изображение из хранилища конструктора.'})
+        return Response({'url': url})
+
+
 class InstanceViewSet(PublicReadMixin, viewsets.ModelViewSet):
     queryset = CmsShortcodeInstance.objects.all()
     serializer_class = InstanceSerializer
@@ -211,7 +222,7 @@ class InstanceViewSet(PublicReadMixin, viewsets.ModelViewSet):
             pages = published_pages().order_by('pk')
         return Response([
             node for page in pages
-            for node in flatten_blocks(page.published_data['blocks'])
+            for node in flatten_blocks(renderable_blocks(page.published_data['blocks']))
         ])
 
     def retrieve(self, request, pk=None):
@@ -222,13 +233,13 @@ class InstanceViewSet(PublicReadMixin, viewsets.ModelViewSet):
         for page in published_pages().iterator():
             for node in flatten_blocks(page.published_data['blocks']):
                 if node['id'] == instance_id:
-                    return Response(node)
+                    return Response(renderable_blocks([node])[0])
         return Response(status=status.HTTP_404_NOT_FOUND)
 
     @action(detail=False, methods=['get'])
     def tree(self, request):
         page = get_object_or_404(published_pages(), pk=page_id_from(request.query_params))
-        return Response(page.published_data['blocks'])
+        return Response(renderable_blocks(page.published_data['blocks']))
 
     @action(detail=False, methods=['post'], url_path='bulk_create')
     @transaction.atomic
@@ -241,7 +252,7 @@ class InstanceViewSet(PublicReadMixin, viewsets.ModelViewSet):
         if any(row.get('page', page.pk) != page.pk for row in rows):
             raise serializers.ValidationError({'page': 'Все блоки должны относиться к одной странице.'})
         replace_blocks(page, rows)
-        return Response(list(flatten_blocks(page_blocks(page))), status=status.HTTP_201_CREATED)
+        return Response(list(flatten_blocks(renderable_blocks(page_blocks(page)))), status=status.HTTP_201_CREATED)
 
     def _save_instance(self, serializer, page):
         parent = serializer.validated_data.get('parent')
@@ -294,7 +305,7 @@ class SiteLayoutView(PublicReadMixin, APIView):
         page_ids = layout.menu_pages.filter(published_data__isnull=False).order_by('pk').values_list('pk', flat=True) if not layout._state.adding else []
         return Response({
             'id': 1, 'header_template': layout.header_template_id, 'footer_template': layout.footer_template_id,
-            'menu_pages': list(page_ids), 'blocks': layout.applied_blocks,
+            'menu_pages': list(page_ids), 'blocks': renderable_blocks(layout.applied_blocks),
         })
 
     @transaction.atomic

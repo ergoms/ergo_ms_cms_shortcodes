@@ -4,6 +4,7 @@ from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
 from .blocks import flatten_blocks, page_blocks, template_block
+from .media import renderable_blocks, with_image_url
 from .models import CmsPage, SiteLayout
 
 
@@ -15,12 +16,13 @@ def page_data(page, *, card=False):
     data = page.published_data
     result = {'id': page.pk, 'name': data['name'], 'full_url': page.full_url}
     if card:
-        return {**result, 'preview_image': data.get('preview_image')}
+        preview = data.get('preview_data') or {'src': data.get('preview_image')}
+        return {**result, 'preview_image': with_image_url(preview).get('src')}
     return {
         **result,
         'slug': page.slug,
         'is_homepage': page.published_homepage,
-        'instances': data['blocks'],
+        'instances': renderable_blocks(data['blocks']),
     }
 
 
@@ -34,15 +36,16 @@ def publish_page(page_id):
             raise ValidationError({'slug': 'Странице без адреса можно назначить только главную.'})
         blocks = page_blocks(page)
         preview = next(
-            (block['extra_data'].get('src') for block in flatten_blocks(blocks)
+            (block['extra_data'] for block in flatten_blocks(blocks)
              if block['component_type'] == 'Image' and block['is_active']
-             and isinstance(block['extra_data'], dict)),
+             and isinstance(block['extra_data'], dict)
+             and (block['extra_data'].get('src') or block['extra_data'].get('media_path'))),
             None,
         )
         if page.is_homepage:
             previous_home = CmsPage.objects.filter(published_homepage=True).exclude(pk=page.pk)
             previous_home.update(published_homepage=False, is_homepage=False)
-        page.published_data = {'name': page.name, 'blocks': blocks, 'preview_image': preview}
+        page.published_data = {'name': page.name, 'blocks': blocks, 'preview_data': preview}
         page.published_homepage = page.is_homepage
         page.published_at = timezone.now()
         page.save(update_fields=['published_data', 'published_homepage', 'published_at'])

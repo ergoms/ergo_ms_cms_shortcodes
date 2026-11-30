@@ -12,5 +12,6 @@ export const endpoints = {
     categories: root + 'categories/',
     layout: root + 'layout/',
     layoutEditor: root + 'editor/layout/',
+    imagePreview: root + 'editor/image/',
   },
 }

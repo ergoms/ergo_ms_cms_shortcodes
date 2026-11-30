@@ -2,6 +2,7 @@ from rest_framework import serializers
 from rest_framework.validators import UniqueValidator
 
 from .blocks import page_blocks
+from .media import renderable_blocks, validate_extra_data, with_image_url
 from .models import CmsPage, CmsShortcodeCategory, CmsShortcodeInstance, CmsShortcodeTemplate, SiteLayout
 
 RESERVED_SLUGS = {'home', 'editor', 'pages', 'templates', 'site-layouts', 'create-page', 'shortcode-editor'}
@@ -31,6 +32,12 @@ class TemplateSerializer(serializers.ModelSerializer):
     )
     class_list = serializers.ListField(child=serializers.CharField(), required=False)
     extra_data = serializers.DictField(required=False)
+    validate_extra_data = staticmethod(validate_extra_data)
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        data['extra_data'] = with_image_url(data['extra_data'])
+        return data
 
     class Meta:
         model = CmsShortcodeTemplate
@@ -48,6 +55,7 @@ class BlockInputSerializer(serializers.Serializer):
     position = serializers.IntegerField(min_value=0, max_value=2147483647, default=0)
     class_list = serializers.ListField(child=serializers.CharField(), required=False)
     extra_data = serializers.DictField(required=False)
+    validate_extra_data = staticmethod(validate_extra_data)
     is_active = serializers.BooleanField(required=False)
     icon_name = serializers.CharField(max_length=100, allow_null=True, allow_blank=True, required=False)
     allow_children = serializers.BooleanField(required=False)
@@ -56,6 +64,7 @@ class BlockInputSerializer(serializers.Serializer):
 class InstanceSerializer(serializers.ModelSerializer):
     class_list = serializers.ListField(child=serializers.CharField(), required=False)
     extra_data = serializers.DictField(required=False)
+    validate_extra_data = staticmethod(validate_extra_data)
 
     class Meta:
         model = CmsShortcodeInstance
@@ -113,7 +122,7 @@ class PageSerializer(serializers.ModelSerializer):
         return page.published_at is not None and page.last_update > page.published_at
 
     def get_instances(self, page):
-        return [] if self.context.get('summary') else page_blocks(page)
+        return [] if self.context.get('summary') else renderable_blocks(page_blocks(page))
 
     def validate(self, attrs):
         page = self.instance
